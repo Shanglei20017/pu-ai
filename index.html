@@ -654,7 +654,7 @@ function fit(){
 }
 function toast(message){clearTimeout(toastTimer);$('#toast').textContent=message;$('#toast').classList.add('show');toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),2800)}
 function motion(off){body.classList.toggle('static',off);const b=$('#motion');b.innerHTML=ico(off?'play':'pause');b.title=off?'开启动画':'暂停动画';b.setAttribute('aria-label',b.title);refresh()}
-function jump(i,hash=true){
+function jump(i){
  let index=clamp(Number.isInteger(i)?i:0);if(current===index)return;
  let forward=index>current;current=index;
  if(pop.open)pop.close();
@@ -666,7 +666,6 @@ function jump(i,hash=true){
  $$('#dots button').forEach((el,k)=>el.setAttribute('aria-current',k===index?'true':'false'));
  $('#move').innerHTML=index===total-1?ico('rotate')+'返回首页':ico('mouse')+(matchMedia('(pointer:coarse)').matches?'滑动翻页':'滚动翻页');
  $('#announce').textContent='第 '+(index+1)+' 页，共 10 页，'+page.dataset.title;
- if(hash){try{history.replaceState(null,'','#'+(current+1))}catch{}}
  refresh()
 }
 $('#dots').innerHTML=pages.map((p,i)=>'<button title="'+num(i)+' '+p.dataset.title+'" aria-label="第 '+(i+1)+' 页　'+p.dataset.title+'"></button>').join('');
@@ -692,7 +691,18 @@ async function fullscreen(){
 $('#full').onclick=$('#mTurn').onclick=fullscreen;
 for(const event of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(event,()=>{if(!isFull())manualRotation=false;fit()});
 window.addEventListener('resize',fit);
-window.addEventListener('hashchange',()=>jump((Number(location.hash.slice(1))||1)-1,false));
+// Public visits always open the cover. Only an explicit speaking-note link
+// selects a slide. Consume it once so sharing and reloading use the clean URL.
+function openDeck(){
+ const requested=/^#talk-([1-9]|10)$/.exec(location.hash);
+ if(location.hash){
+  try{history.replaceState(history.state,'',location.href.split('#')[0])}catch{}
+ }
+ if(pop.open)pop.close();
+ jump(requested ? Number(requested[1])-1 : 0);
+}
+window.addEventListener('hashchange',openDeck);
+window.addEventListener('pageshow',event=>{if(event.persisted)openDeck()});
 document.addEventListener('keydown',e=>{
  if(pop.open||e.altKey||e.metaKey||e.ctrlKey)return;
  if(e.key==='Escape'&&turned){manualRotation=false;fit();return}
@@ -717,7 +727,7 @@ window.addEventListener('touchend',e=>{
  if(current===0&&!turned&&Math.abs(x)>Math.abs(y)&&e.changedTouches[0].clientX+x>innerWidth*.55)return;if(Math.max(Math.abs(x),Math.abs(y))>32){if(e.cancelable)e.preventDefault();jump(current+Math.sign(Math.abs(x)>Math.abs(y)?x:y))}
 },{passive:false});
 window.addEventListener('touchcancel',()=>down=null);
-fit();motion(reduced.matches);jump((Number(location.hash.slice(1))||1)-1,false);
+fit();motion(reduced.matches);openDeck();
 reduced.addEventListener?.('change',e=>motion(e.matches));
 
 /* Preserve the specified type on machines that lack the desktop families.
